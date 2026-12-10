@@ -38,6 +38,13 @@ Làm theo số thứ tự prompt:
 | [[prompts/12-dino-walk-b]] | `dino-walk-b.png` | mở màn: khủng long đổi chân |
 | [[prompts/13-dino-tuxedo]] | `dino-tuxedo.png` | khủng long mặc tuxedo |
 | [[prompts/14-story-dream]] | `story-dream.png` | truyện: Khủng Long mơ được Vịt nấu cho ăn |
+| [[prompts/15-story-ring]] | `story-ring.png` | truyện: Vịt tự móc nhẫn trong túi áo Khủng Long |
+| [[prompts/15b-story-ring-anim]] | `story-ring.gif` | bản động của ảnh 15 (đính kèm `story-ring.png`) |
+| [[prompts/16a-story-late-night]] | `story-late-night.png` | truyện: hứa dậy lúc 6h, 7h30 vẫn ngủ |
+| [[prompts/16b-story-late-rush]] | `story-late-rush.png` | truyện: tá hoả nấu ăn, phóng xe đi làm |
+| [[prompts/17a-story-tired]] | `story-tired.png` | truyện: đi làm về mệt rã rời |
+| [[prompts/17b-story-pill]] | `story-pill.png` | truyện: nảy ý tưởng uống thuốc, đeo băng uống cùng nhau |
+| [[prompts/17c-story-wrestle]] | `story-wrestle.png` | truyện: đấu vật, rồi ngất xỉu |
 
 ## Sửa lỗi thường gặp
 

@@ -1,6 +1,7 @@
 # Matching Engine + Ledger — Design
 
 > Flagship project for [[banking-trading backend engineer]].
+> Step-by-step order: [[matching-engine-ledger-plan]].
 > One repository, two halves, three interview stories.
 > Java 21 · Spring Boot · PostgreSQL · Kafka · JMH · HdrHistogram
 
