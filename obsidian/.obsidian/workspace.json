@@ -4,11 +4,11 @@
     "type": "split",
     "children": [
       {
-        "id": "4ce8796bc9dc0fa2",
+        "id": "46c7b6bb562a4bb6",
         "type": "tabs",
         "children": [
           {
-            "id": "0e99171267b108f1",
+            "id": "cd31a8da88687561",
             "type": "leaf",
             "state": {
               "type": "empty",
@@ -179,8 +179,9 @@
       "table-editor-obsidian:Advanced Tables Toolbar": false
     }
   },
-  "active": "0e99171267b108f1",
+  "active": "cd31a8da88687561",
   "lastOpenFiles": [
+    "engineering/design-data-intensive-applications/part 2. distributed data.md",
     "engineering/projects/matching-engine-ledger-plan.md",
     "engineering/projects/matching-engine-ledger.md",
     "engineering/roadmaps/banking-trading backend engineer.md",
@@ -194,7 +195,6 @@
     "engineering/postgresql/mvcc.md",
     "engineering/postgresql/buffer-manager.md",
     "engineering/design-patterns/behavioral - strategy.md",
-    "engineering/design-data-intensive-applications/part 2. distributed data.md",
     "engineering/programming-languages/javascript-typescript/nodebook.md",
     "engineering/programming-languages/javascript-typescript/nodejs event loop.md",
     "engineering/programming-languages/javascript-typescript/asynchronous task runner.md",

@@ -1,0 +1,71 @@
+/*
+2026-dark color scheme for the Minimal theme.
+
+Palette source: ~/.dotfiles/.vim/colors/2026-dark.vim (base16 Gruvbox
+dark, hard, with the editor background overridden to #121314).
+
+The `.minimal-2026-dark` body class is applied by the Minimal Theme
+Settings plugin, which has a matching "2026-dark" entry in its
+"Dark mode color scheme" dropdown (patched into
+.obsidian/plugins/obsidian-minimal-settings/main.js — a plugin update
+reverts that dropdown entry, but these colors keep working as long as
+this snippet stays enabled and the scheme is already selected).
+
+Selectors use `body.` (specificity 0,1,1) so any other Minimal scheme
+still wins if its class is left on <body>.
+*/
+
+body.minimal-2026-dark {
+	/* Base + accent HSL, used by theme fallbacks */
+	--base-h: 210;
+	--base-s: 5%;
+	--base-l: 7%;
+	--accent-h: 157;
+	--accent-s: 16%;
+	--accent-l: 58%;
+
+	/* Backgrounds */
+	--bg1: #121314; /* main window */
+	--bg2: #1d2021; /* sidebars, menus */
+	--bg3: rgba(102, 92, 84, 0.35); /* hovered/active */
+	--sp1: #1d2021; /* floating panels */
+
+	/* Borders */
+	--ui1: #3c3836;
+	--ui2: #504945;
+	--ui3: #665c54;
+
+	/* Text */
+	--tx1: #d5c4a1;
+	--tx2: #bdae93;
+	--tx3: #928374;
+	--tx4: #665c54;
+
+	/* Accent (links) */
+	--ax1: #83a598;
+	--ax2: #9ab6ac;
+	--ax3: #749a8c;
+
+	/* Highlights / selection */
+	--hl1: rgba(102, 92, 84, 0.5);
+	--hl2: rgba(250, 189, 47, 0.35);
+
+	/* Obsidian palette colors (cyan: the vim palette has no cyan apart
+	   from blue; #8ec07c is the cyan of ~/.dotfiles/.claude/themes/2026-dark.json) */
+	--color-red-rgb: 251, 73, 52;
+	--color-orange-rgb: 254, 128, 25;
+	--color-yellow-rgb: 250, 189, 47;
+	--color-green-rgb: 184, 187, 38;
+	--color-cyan-rgb: 142, 192, 124;
+	--color-blue-rgb: 131, 165, 152;
+	--color-purple-rgb: 211, 134, 155;
+	--color-pink-rgb: 251, 73, 52;
+	--color-red: #fb4934;
+	--color-orange: #fe8019;
+	--color-yellow: #fabd2f;
+	--color-green: #b8bb26;
+	--color-cyan: #8ec07c;
+	--color-blue: #83a598;
+	--color-purple: #d3869b;
+	--color-pink: #fb4934;
+}
