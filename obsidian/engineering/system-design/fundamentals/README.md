@@ -153,7 +153,7 @@
       - web server, reverse proxies
       - database
       - application (memory caching)
-    - when to update cache/cache validation [[engineering/system design/caching|caching]]
+    - when to update cache/cache validation [[engineering/system-design/caching|caching]]
     - cache invalidation
       - write-through
       - write-around

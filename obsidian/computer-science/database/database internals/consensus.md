@@ -109,6 +109,16 @@
   - replication/broadcast
     ![[Pasted image 20260216002137.png | 700]]
 
+- leader election
+  - randomized election timeout (150-300ms)
+  - candidate sends `RequestVote` RPC, wins with a majority quorum
+  - a node that sees a higher term updates its own term (and becomes follower)
+- log replication
+  - leader sends `AppendEntries` RPC, tracks `nextIndex` / `matchIndex` per follower
+  - commit index advances once a majority has the entry
+- persisted state: `currentTerm`, `votedFor`, log entries
+- to write: leader completeness property, snapshots and log compaction
+
 - failure scenarios
   - split vote: no candidate collects a majority of votes
 

@@ -57,7 +57,7 @@
 
 ### bloom filter
 
-- is a space-efficient probabilistic data structure to test whether an element is a member of set or not. it can produce false-positive/false-negative result
+- is a space-efficient probabilistic data structure to test whether an element is a member of set or not. it can produce false positives, but never false negatives
 - it uses a large bit array and multiple hash functions. if an element is a member of set, all of hash functions' bit are set
 - probability of false positives are managed by size of bit set and number of hash functions
 

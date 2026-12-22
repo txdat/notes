@@ -58,6 +58,7 @@
   - causally consistent system guarantees that the view of database is consistent with its own actions
   - causal consistency can be implemented using logical clocks and sending context metadata with every message
   - **VECTOR CLOCK**
+    - to write: Lamport timestamps (1978), vector clock update rules, concurrent vs causally ordered events, implementation
     - causal order allows the system to reconstruct the sequence of events even if they are out of order
     - vector clock establishes a partial order between events, detects and resolves divergence event chains
     - vector clock allows replicas to serve state reads and accepts conflict writes -> create independent chains of events

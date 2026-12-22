@@ -15,18 +15,17 @@
     console.log(response.data);
     ```
 
-````
-	- void
-		- absence of having any type
-		- only `undefined` to be assignable to type `void`
-		- use for returned value of function isn't going to be used
-	- never
-		- represent values that never occur (no reachable endpoint) -> can't have a value
-		```typescript
+  - void
+    - absence of having any type
+    - only `undefined` to be assignable to type `void`
+    - use for returned value of function isn't going to be used
+  - never
+    - represent values that never occur (no reachable endpoint) -> can't have a value
+    ```typescript
 		function infiniteLoop(): never {
 			while (true) {...}
 		}
-````
+    ```
 
 - function overloading
   - same name with different implementations
@@ -51,7 +50,6 @@
   }
   ```
 
-````
 - type alias
 ```typescript
 type Pokemon = {name: string, hp: number}; // 'Pokemon' as alias for object
@@ -65,7 +63,7 @@ const log1: LogPokemon = (name) => { console.log(name); };
 
 // can extend an alias by using intersection
 type ElectricPokemon = Pokemon & {pokemonType: 'electric'}; // fixed pokemonType to 'electric' -> change to string?
-````
+```
 
 - interface
   - name an object type
@@ -85,13 +83,12 @@ type ElectricPokemon = Pokemon & {pokemonType: 'electric'}; // fixed pokemonType
   }
   ```
 
-````
 - union types
 ```typescript
 function hello(name: string[] | string) { // accept both string[] and string
 	console.log(`hello ${name}`);
 };
-````
+```
 
 - enum
   - a set of named constants (does not exist in JS)
@@ -112,26 +109,25 @@ function hello(name: string[] | string) { // accept both string[] and string
   }
   ```
 
-````
 - class
-	- support 4 access modifiers
-		- public: default
-		- protected: can be accessed from subclasses
-		- private: only be accessed from current class (not subclasses)
-		- readonly: only be assigned in constructor, but can be read from outside of class
-	- difference between class and interface in TS
-		- purpose
-			- class: create object with properties and methods (blueprint of object)
-			- interface: define structure of object (how object works)
-		- implementation
-			- class: contains both properties and methods
-			- interface: contains neither properties nor methods, only describe structure
-		- inheritance
-			- class: support inheritance from other class (only 1)
-			- interface: only extend without any implementation, can be extended from multiple interfaces
-		- usage
-			- class: for creating object with data and behavior
-			- interface: want to define structure of object
+  - support 4 access modifiers
+    - public: default
+    - protected: can be accessed from subclasses
+    - private: only be accessed from current class (not subclasses)
+    - readonly: only be assigned in constructor, but can be read from outside of class
+  - difference between class and interface in TS
+    - purpose
+      - class: create object with properties and methods (blueprint of object)
+      - interface: define structure of object (how object works)
+    - implementation
+      - class: contains both properties and methods
+      - interface: contains neither properties nor methods, only describe structure
+    - inheritance
+      - class: support inheritance from other class (only 1)
+      - interface: only extend without any implementation, can be extended from multiple interfaces
+    - usage
+      - class: for creating object with data and behavior
+      - interface: want to define structure of object
 ```typescript
 class Pokemon {
     readonly name: string
@@ -174,7 +170,7 @@ class ElectricPokemon extends Pokemon implements DogAbilities {
 const pokemon = new ElectricPokemon('hehe', undefined, undefined, 'yaya');
 pokemon.hello();
 pokemon.bark('hihi');
-````
+```
 
 - decorator
   - higher-order function, takes function as argument -> metaprogramming #TODO
@@ -200,9 +196,8 @@ pokemon.bark('hihi');
     console.log(map(names, callback));
     ```
 
-````
-	- interface generic
-	```typescript
+  - interface generic
+  ```typescript
 	interface Dictionary<Type> {
 	    [key: string]: Type,
 	};
@@ -218,4 +213,4 @@ pokemon.bark('hihi');
 	};
 
 	console.log(dict);
-````
+  ```

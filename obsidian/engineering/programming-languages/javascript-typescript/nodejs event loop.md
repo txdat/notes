@@ -31,8 +31,5 @@
     fetchProduct().catch(onReject), // ⬅️
   ]);
   ```
-
-```
 - use `Promise.allSettled`
 	- returns `{status, value, reason}`, status is `fulfilled/rejected`
-```

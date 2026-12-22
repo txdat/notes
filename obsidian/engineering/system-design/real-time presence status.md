@@ -1,7 +1,7 @@
 [systemdesign.one](https://systemdesign.one/real-time-presence-platform-system-design/)
 
-- leverage heartbeat signal through server-send event (SSE) to check status of client
-- heartbeat single is **connectionless** and **lightweight** for improving performance -> use UDP
+- leverage client heartbeats to check status of client, and server-sent events (SSE) to push status changes
+- heartbeats go client -> server (HTTP request, or UDP for non-browser clients: **connectionless** and **lightweight**); SSE runs over HTTP and only sends server -> client
 
 # high-level design
 

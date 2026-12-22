@@ -19,6 +19,7 @@
 
 - if one of cohorts doesn't receive a commit/abort command from the coordinator, it should find out which decision was made by the coordinator
 - if the coordinator fails after phase 1 and before phase 2 (commit/abort), **the system will be uncertainty** -> blocking state
+- fix: replace the single coordinator with a Raft group, so the decision survives a coordinator crash
 
 # 3-phase commit
 

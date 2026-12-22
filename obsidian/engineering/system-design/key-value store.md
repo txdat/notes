@@ -48,7 +48,7 @@
   - N: number of replicas
   - W: number of `ACK` from replicas to consider the write operation a success
   - R: number of `ACK` from replicas to consider the read operation a success
-    -> use versioning and vector locks to solve inconsistency
+    -> use versioning and vector clocks to solve inconsistency
 - versioning
   - treat each data modification as a new immutable version of data -> need system to detect and resolve conflicts
 

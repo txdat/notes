@@ -47,4 +47,4 @@
   - eg: distributed relational DBMS
 - AP without Consistency = high availability
   - clients need to be able to get data immediately, data may be stale
-  - eg: CDN, S3
+  - eg: CDN, DNS

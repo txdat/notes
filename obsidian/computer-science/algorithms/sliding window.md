@@ -1,6 +1,6 @@
 1. [binary subarrays with sum](https://leetcode.com/problems/binary-subarrays-with-sum/)
 
-````cpp
+```cpp
 class Solution {
 public:
     int count(vector<int> &nums, int goal) {
@@ -19,7 +19,8 @@ public:
     int numSubarraysWithSum(vector<int>& nums, int goal) {
         return count(nums,goal) - (goal ? count(nums,goal-1) : 0);
     }
-};```
+};
+```
 2. [subarrays with k different integers](https://leetcode.com/problems/subarrays-with-k-different-integers/description/)
 ```cpp
 // using 2 hashmaps to store counts and last index
@@ -72,7 +73,7 @@ public:
         return count(nums,k) - (k ? count(nums,k-1) : 0);
     }
 };
-````
+```
 
 - [D. Inaccurate Subsequence Search](https://codeforces.com/contest/1955/problem/D)
 

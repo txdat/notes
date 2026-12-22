@@ -79,7 +79,7 @@
         - 4 tunnels, 2 tunnels from 1 VPN gateway interface to peer endpoint (with 2 ip addresses)
         - Create HA-VPN between GCP and AWS step by step [tech.deriv's blog](https://tech.deriv.com/aws-gcp-ha-site-to-site-vpn/)
 
-# Google kubernetes engine [[engineering/devops/k8s]]
+# Google kubernetes engine [[engineering/infrastructure/k8s]]
 
 # Cloud load balancing
 

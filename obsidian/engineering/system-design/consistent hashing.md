@@ -74,6 +74,12 @@
   - add/remove a node: O(k/n + logn) - O(k/n) for redistribution of keys
   - add/remove a key: O(logn) - BST traversal
 
+# numbers and interface
+
+- adding 1 node to a 5-node ring remaps ~17% of keys (1/6)
+- with enough virtual nodes, load imbalance can drop below 5%
+- interface: `ring.AddNode(id, tokens)`, `ring.GetNode(key)`
+
 # modulo hashing
 
 - hash id to number, and apply modulo operation to find target server `server_id = hash(id) % number_of_servers`

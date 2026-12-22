@@ -78,7 +78,7 @@
 - cache crash
   - cache service crashes -> use cache cluster (backups + secondary failover cache), circuit breaker mechanism?
 - cache penetration
-  - queries bypass cache and increase DB load -> use cache-aside pattern (check cache first then DB)
+  - queries for keys that do not exist always miss the cache and hit the DB -> cache the null result (short TTL), or filter with a bloom filter
 
 # redis
 

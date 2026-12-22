@@ -9,7 +9,7 @@
 - formula to calculate false positive $$p \approx (1-e^{-kn/m})^k$$, with n is number of inserted items, k is number of hash functions, and m is size of bits array
 - to minimize p
   - increase m (reduce probability of hash collision)
-  - increase number of hash functions, or use higher quality hash functions
+  - tune number of hash functions, optimum is $k = (m/n) \ln 2$ (more than that raises p), or use higher quality hash functions
 - trade-off
   - memory/false positive rate: increase m (more memory usage)
   - performance/accuracy: increase k, more hash functions require more time
