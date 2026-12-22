@@ -3,6 +3,11 @@
 > Sprint-by-sprint breakdown of [[matching-engine-ledger]] (the *what*).
 > This note is the *order*: what to learn, what to build, and how you know a
 > step is done. Part of [[banking-trading backend engineer]].
+>
+> Exact contracts live in the `exchange-ledger` repo:
+> `docs/architecture/0_matching-engine-ledger.html`. **DC-n** below is that
+> document's implementation plan for the sprint. Tick work off in the
+> [[#Process checklist]].
 
 ---
 
@@ -42,36 +47,41 @@ let one sprint eat a month.
 Make the Phase 1 gate project ("Spring Boot + JPA + Flyway + ArchUnit") *be*
 this repo's skeleton, so it is not throwaway work.
 
-### S0.1 — Multi-module repo
+### S0.1 — Multi-module repo · DC-1
 
 - **Learn:** Maven multi-module; hexagonal architecture (ports & adapters);
   NestJS → Spring mapping
 - **Build:**
-  - Modules: `domain` (pure Java, no Spring) · `application` (use cases, ports)
-    · `adapter-postgres` · `adapter-web` · `adapter-kafka` (empty for now) ·
+  - Modules: `ledger-domain` (pure Java, no Spring) · `ledger-application` (use
+    cases, ports) · `adapter-postgres` · `adapter-web` · `adapter-kafka` (empty for now) ·
     `bootstrap` (Spring Boot main)
-  - ArchUnit test: `domain` must not depend on `org.springframework..` or
+  - ArchUnit test: `ledger-domain` must not depend on `org.springframework..` or
     `jakarta.persistence..`
-- **Done when:** `mvn verify` green; adding a Spring import into `domain` breaks
-  the build.
+- **Done when:** `./mvnw verify` green; adding a Spring import into
+  `ledger-domain` breaks the build.
 - **Trap:** putting JPA annotations on domain classes "to save time". Keep domain
   objects and JPA entities separate; map between them in the adapter.
+- **Trap:** generic ports like `save()` / `findById()`. A port is one complete
+  operation, such as "post this transfer atomically", or locking leaks out.
 
-### S0.2 — PostgreSQL, Flyway, Testcontainers
+### S0.2 — PostgreSQL, Flyway, Testcontainers · DC-1
 
 - **Learn:** Flyway versioned migrations; Testcontainers basics
 - **Build:**
-  - `docker-compose.yml` with PostgreSQL 16
+  - `docker-compose.yml` with PostgreSQL 19. Check the volume path: images from 18
+    on should use `/var/lib/postgresql`, not `…/data`
+  - On this machine: start the Podman socket and install a Compose tool first
   - `V1__init.sql` (empty schema is fine)
   - One integration test that boots a real PostgreSQL via Testcontainers and
     checks Flyway ran
-- **Done when:** the test passes on a clean machine with only Docker installed.
+- **Done when:** the test passes on a clean machine with only Docker (or Podman)
+  installed. Flyway may log an "upgrade Flyway" hint on PostgreSQL 19.
 - **Trap:** H2 "for speed". H2 is not PostgreSQL; locking and isolation tests
   against it prove nothing.
 
-### S0.3 — CI
+### S0.3 — CI · DC-1
 
-- **Build:** GitHub Actions running `mvn verify` (Testcontainers works on the
+- **Build:** GitHub Actions running `./mvnw verify` (Testcontainers works on the
   default Ubuntu runner); badge in README
 - **Done when:** a PR shows a green check.
 
@@ -79,7 +89,7 @@ this repo's skeleton, so it is not throwaway work.
 
 ## Stage A — Ledger (Months 3–9)
 
-### A1 — Money and double-entry in pure Java
+### A1 — Money and double-entry in pure Java · DC-2
 
 - **Learn:** `BigDecimal` traps — `equals` vs `compareTo` (`2.0` ≠ `2.00` under
   `equals`), scale, `RoundingMode`; double-entry bookkeeping basics (debit/credit,
@@ -95,44 +105,51 @@ this repo's skeleton, so it is not throwaway work.
 - **Trap:** `new BigDecimal(0.1)` (exact binary value of the double) — use
   `new BigDecimal("0.1")` or `BigDecimal.valueOf`.
 
-### A2 — Schema and persistence
+### A2 — Schema and persistence · DC-2
 
 - **Learn:** [[heap-file-layout]] (light), JPA entity mapping, `NUMERIC(38,18)`
 - **Build:**
   - `V2__ledger.sql`: `accounts`, `transactions`, `entries` (from the design
     note)
-  - JPA entities + repository adapter implementing the `application` port
+  - JPA entities + adapter implementing the `ledger-application` port. IDs assigned
+    at insert (`IDENTITY`), never pooled: snapshots in A10 depend on it
+  - Basic key claim: `INSERT … ON CONFLICT DO NOTHING` with a prefixed key
   - **ADR-001:** NUMERIC, not floating point
 - **Done when:** adapter test saves a transaction and reads its entries back on
   real PostgreSQL.
 
-### A3 — Transfer use case + API
+### A3 — Transfer use case + API · DC-2
 
 - **Learn:** `@Transactional` AOP proxy — why a same-class call bypasses it;
   rollback rules (checked vs unchecked exceptions)
 - **Build:**
   - `POST /transfers {from, to, amount, currency}`
   - `GET /accounts/{id}/balance` = `SUM(amount)` (derived, never stored)
-  - After every integration test, run the "sums to zero" SQL check from the
-    design note
+  - Only `USER` accounts allowed; unknown account → `404`, invalid input → `400`
+  - Demo seeder: funds accounts from one `SYSTEM` account, using `seed:` keys so a
+    restart never funds twice
+  - After every integration test, run the "sums to zero *per currency*" SQL check
+    from the design note
 - **Done when:** transfer works end to end; invariant query returns zero rows.
 - **Trap:** writing a test that "proves" `@Transactional` works while calling the
   method from inside the same bean. Write one test that demonstrates the bypass
   on purpose — it is an interview answer.
 
-### A4 — Idempotency
+### A4 — Idempotency · DC-3
 
 - **Learn:** why "check if key exists, then insert" races; UNIQUE constraint as
   the arbiter
 - **Build:**
-  - `Idempotency-Key` header → `transactions.idempotency_key UNIQUE`
-  - On `DataIntegrityViolationException` for that constraint: return the
-    original result
+  - `Idempotency-Key` header → A2's key claim, made *before* the funds check
+  - Key already used: return the original status and body
   - Same key + **different** payload → `422`
 - **Done when:** a test fires 2 concurrent requests with the same key → exactly
-  one transaction in the DB, both callers get the same response.
+  one transaction in the DB, both callers get the same response. A retry still
+  returns the original result after the account was emptied.
+- **Trap:** catching the UNIQUE violation, then running a `SELECT` in the same
+  transaction. PostgreSQL has already aborted it.
 
-### A5 — Concurrency, pessimistic
+### A5 — Concurrency, pessimistic · DC-3
 
 - **Learn:** [[mvcc]]; row locks; `SELECT … FOR UPDATE`; deadlocks and lock
   ordering
@@ -148,7 +165,7 @@ this repo's skeleton, so it is not throwaway work.
 - **Done when:** the test is green 100 runs in a row.
 - **Trap:** locking only the source account. Test A→B and B→A concurrently.
 
-### A6 — Concurrency, optimistic
+### A6 — Concurrency, optimistic · DC-3
 
 - **Learn:** JPA `@Version`; retry with backoff; why retries amplify under
   contention
@@ -159,7 +176,7 @@ this repo's skeleton, so it is not throwaway work.
   - Strategy switch via config, so A7 can benchmark both
 - **Done when:** the A5 test is green under the optimistic strategy too.
 
-### A7 — Locking benchmark
+### A7 — Locking benchmark · DC-3
 
 - **Learn:** pgbench custom scripts (`-f`), JMH basics
 - **Build:**
@@ -171,7 +188,7 @@ this repo's skeleton, so it is not throwaway work.
 - **Done when:** you can say "optimistic wins until ~X clients under
   contention Y, because…" with your own numbers.
 
-### A8 — Isolation and write skew
+### A8 — Isolation and write skew · DC-3
 
 - **Learn:** [[isolation-levels]]; Berenson et al. (1995)
 - **Build:**
@@ -182,7 +199,7 @@ this repo's skeleton, so it is not throwaway work.
   - **ADR-004:** chosen isolation level and what it does *not* protect against
 - **Done when:** the write-skew test is red at RR and green at SERIALIZABLE.
 
-### A9 — Failure tests
+### A9 — Failure tests · DC-3
 
 - **Learn:** Toxiproxy (Testcontainers module); what "atomic" means at crash time
   — [[wal-and-recovery]]
@@ -192,19 +209,23 @@ this repo's skeleton, so it is not throwaway work.
   - 100k random transfers, then the invariant check
 - **Done when:** the Stage A test matrix rows for these are green in CI.
 
-### A10 — Balance snapshots (only after measuring)
+### A10 — Balance snapshots (only after measuring) · DC-4
 
 - **Learn:** [[indexes-and-explain]], [[query-optimization]]
 - **Build:**
   1. Load 1M entries onto one account; measure `GET balance` latency and
      `EXPLAIN (ANALYZE, BUFFERS)`
   2. Add `balance_snapshots` + "snapshot + delta since `last_entry_id`"
-  3. Measure again
+  3. Snapshot job: lock one account row, sum, save. Runs on a schedule for
+     accounts with enough new entries
+  4. Measure again
   - **ADR-002:** derived vs cached vs snapshot+delta, with both numbers
-- **Done when:** before/after latency and both EXPLAIN plans are committed.
+- **Done when:** before/after latency and both EXPLAIN plans are committed;
+  snapshot + delta equals the full `SUM` while transfers run; p99 at 1M entries is
+  ≤ 2× p99 at 1,000 entries.
 - **Trap:** building snapshots before step 1. The measurement *is* the story.
 
-### A11 — Outbox → Kafka
+### A11 — Outbox → Kafka · DC-5
 
 - **Learn:** [[kafka]] — idempotent producer, `acks=all`; `FOR UPDATE SKIP
   LOCKED`; dual-write problem
@@ -212,44 +233,57 @@ this repo's skeleton, so it is not throwaway work.
   - `outbox` table; the transfer writes entries **and** the outbox row in one
     transaction
   - Poller: `SELECT … WHERE published_at IS NULL ORDER BY id LIMIT 100 FOR
-    UPDATE SKIP LOCKED` → publish → mark
-  - Kafka in docker-compose (KRaft mode, no ZooKeeper)
+    UPDATE SKIP LOCKED` → publish → mark. Poll again at once after a full batch
+  - Kafka in docker-compose (KRaft mode, no ZooKeeper), topics with
+    `flush.messages=1`
   - **ADR-005:** outbox over dual-write; at-least-once consequence
 - **Done when:** every committed transfer appears in the topic; a rolled-back
   one never does.
 
-### A12 — Idempotent consumer + observability
+### A12 — Idempotent consumer + observability · DC-5
 
 - **Learn:** consumer groups, offsets, rebalancing; correlation IDs
 - **Build:**
   - Sample consumer with a `processed_events(event_id PK)` dedup table
   - Test: crash the app between publish and mark → event delivered twice →
     consumer applies it once
+  - Temporary error (PostgreSQL down) → retry the same record, never skip.
+    Undecodable record → dead-letter topic + alert
   - JSON logs (Logback + logstash encoder), correlation ID propagated HTTP →
     DB → Kafka header; Micrometer + Prometheus metrics (transfers/sec, outbox lag)
 - **Done when:** the "app crash mid-outbox" test is green and you can follow one
   request's correlation ID across all logs.
 
-### A13 — Saga
+### A13 — Saga · DC-6 (may take two sprints)
 
 - **Learn:** saga orchestration vs choreography (microservices.io); holds /
   reservations in a ledger
 - **Build:**
-  - Second service, e.g. `booking`: reserve funds (HOLD account) → confirm
-    booking → capture; on failure → release hold
-  - Pick orchestration (easier to test and explain) and write why
-- **Done when:** happy path works across both services via Kafka.
+  - `booking` module: same process, reaches the ledger only through Kafka; ArchUnit
+    forbids ledger imports
+  - Reserve funds (HOLD account) → confirm booking → capture; on failure → release
+    hold
+  - Orchestration; save the saga state *before* sending each command
+  - Ledger records one outcome per command and republishes it on a repeat
+  - Failures: each step, late confirmation, lost or duplicate reply, restart
+    mid-saga, rejected capture/release (flag + one alert)
+  - README for Stage A: problem, diagram, decisions, benchmark tables
+- **Done when:** happy path works via Kafka; 10k ops with injected failures → zero
+  leaked holds.
+- **Decide here:** what happens if the app crashes after flagging a stuck saga but
+  before alerting (e.g. a periodic report of flagged sagas).
 
-### A14 — Saga failures + PostgreSQL ops → **v1.0 release**
+### A14 — PostgreSQL ops → **v1.0 release** · DC-7
 
 - **Learn:** [[partitioning]], `pg_stat_statements`, [[autovacuum]] (light)
 - **Build:**
-  - Inject failure at each saga step → clean compensation; 10k ops → zero
-    leaked holds
-  - Partition `entries` by month; verify partition pruning in EXPLAIN
+  - Partition `entries` by month: copy, reconcile, swap names. Keep the foreign keys
+    and the non-zero check; a job creates partitions three months ahead
+  - Verify pruning in EXPLAIN with a *date-range* query (balance queries have no
+    date filter, so they won't prune)
+  - Repeat A10's latency measurement
   - `pg_stat_statements`: fix the top-5 slowest queries, before/after
-  - README for Stage A: problem, diagram, decisions, benchmark tables
-  - Tag `v1.0-ledger`
+  - Tag `v1.0-ledger` once DC-6 and DC-7 are both merged
 - **Done when:** a stranger can `docker-compose up` and run the tests in under 5
   minutes. **From here the ledger alone is a complete interview story.**
 
@@ -257,7 +291,7 @@ this repo's skeleton, so it is not throwaway work.
 
 ## Stage B — Matching Engine (Months 10–15)
 
-### B1 — Naive order book
+### B1 — Naive order book · DC-8
 
 - **Learn:** price-time priority; how a limit order book works (W. K. Selph,
   "How to Build a Fast Limit Order Book")
@@ -268,7 +302,7 @@ this repo's skeleton, so it is not throwaway work.
 - **Done when:** tests for price-time priority and partial fills across levels
   are green.
 
-### B2 — Market orders, cancel, edge cases
+### B2 — Market orders, cancel, edge cases · DC-8
 
 - **Build:**
   - Market order; cancel by id (naive O(n) removal is fine here)
@@ -278,81 +312,98 @@ this repo's skeleton, so it is not throwaway work.
     final state
 - **Done when:** the 1M random replay runs in CI (smaller N in CI is fine).
 
-### B3 — Measurement harness + baseline
+### B3 — Measurement harness + baseline · DC-8
 
 - **Learn:** JMH pitfalls (dead-code elimination, `Blackhole`, warmup); Gil Tene,
   "How NOT to Measure Latency" (coordinated omission)
 - **Build:**
   - JMH microbenchmarks for insert / cancel / match
-  - End-to-end harness recording into HdrHistogram at a fixed offered rate
+  - Harness recording into HdrHistogram at a fixed 100k orders/s, from *scheduled*
+    queue entry to match complete
   - Baseline p50 / p99 / p99.9 / max → `docs/bench/engine.csv`
-- **Done when:** the baseline row exists. Every later sprint adds a row.
+- **Done when:** the baseline row exists, labelled "no journal".
 
-### B4 — The seam: settlement into the ledger
+### B4 — Order entry and input journal · DC-9 (may take two sprints)
 
+- **Learn:** `fsync`, the OS page cache, and why a failed `fsync` must not be
+  retried; LMAX architecture (Martin Fowler) — input journal + replay; bounded
+  queues and backpressure
 - **Build:**
-  - Engine → in-process queue → settlement writer → ledger transaction with
-    `idempotency_key = trade_id` (entries per the design note: cash, asset,
-    fee)
-  - Asset accounts (`currency` holds the asset code)
-  - Conservation test: total cash and total asset unchanged after N trades
-    (fees included)
-- **Done when:** replaying the same trades settles each exactly once.
+  - `POST /orders`, `DELETE /orders/{id}`: wait for the outcome, then reply
+  - Validation and limits before a sequence is assigned; asset accounts in the
+    seeder
+  - Checksummed journal, batched `fsync`, `durableSequence`; nothing is released
+    above it
+  - Recovery: cut the lost tail → copy to a new file → fsync → rename → replay
+  - Bounded trade queue: `429` near full, matching pauses when completely full
+  - **ADR-008:** why the engine doesn't write to the DB, and how it recovers.
+    Expect this question in every interview. **ADR-009:** backpressure
+- **Done when:** tests that withhold or fail `fsync`, kill the JVM before `fsync`,
+  cut the tail, and leave a hole in it all pass.
+- **Trap:** trusting a record because you could read it back. After a crash it may
+  exist only in the OS cache.
 
-### B5 — Backpressure and failure
+### B5 — The seam: settlement into the ledger · DC-10 (may take two sprints)
 
-- **Learn:** bounded queues, backpressure strategies (block / drop / reject
-  upstream); LMAX architecture (Martin Fowler) — input journal + replay
+- **Learn:** JDBC batching; group commit
 - **Build:**
-  - Decide what happens when settlement lags: **ADR-009**
-  - Kill settlement mid-batch → restart → no double-settle, no lost trade
-  - **ADR-008:** why the engine doesn't write to the DB — and how it recovers
-    after its own crash (journal inputs, replay to rebuild the book). Expect
-    this question in every interview.
-- **Done when:** the kill test is green.
+  - `settlement` module: durable trades → ledger transactions, one key per trade
+    (entries per the design note: cash, asset, fee); `FEE` account in the seeder
+  - Measure one commit per trade **first** → `docs/bench/settlement.csv`
+  - Then many trades per commit over plain JDBC; measure again
+  - Overdraft alert, dead letters, stop on a payload mismatch
+- **Done when:** kill settlement mid-batch → restart → no double-settle, no lost
+  trade; cash and asset totals unchanged; batched rate ≥ 5× the first measurement
+  for 5 minutes with no growing backlog.
+- **Trap:** a snapshot test with only transfers. Run transfers *and* settlement
+  against the same accounts.
 
-### B6 — Optimization 1: zero allocation
+### B6 — Optimization 1: zero allocation · DC-11
 
 - **Learn:** JFR allocation profiling, `-Xlog:gc`, escape analysis
-- **Build:** object pool for order nodes; reuse event objects; no boxing on the
-  hot path
+- **Build:** first add a naive-book bench row *with the journal running*; every
+  optimization is compared with that row. Then object pool for order nodes; reuse
+  event objects; no boxing on the hot path
 - **Done when:** JFR shows ~0 allocation on the hot path in a sustained run; new
   bench row.
 
-### B7 — Optimization 2: data structures
+### B7 — Optimization 2: data structures · DC-11
 
 - **Build:**
-  - Tick-indexed price-level array + cached best bid/ask
+  - Tick-indexed price-level array (sized by the order price limits) + cached best
+    bid/ask
   - Intrusive doubly-linked list per level → O(1) cancel
   - Agrona `Long2ObjectHashMap` for order id → node
   - **ADR-006:** tick array vs tree (memory vs price range)
 - **Done when:** oracle replay still identical; new bench row.
 
-### B8 — Optimization 3: single-threaded core + Disruptor
+### B8 — Optimization 3: single-threaded core + Disruptor · DC-11
 
 - **Learn:** LMAX Disruptor (ring buffer, sequence barriers, wait strategies)
-- **Build:** Disruptor as the inbound queue; engine thread owns all state, no
-  locks; **ADR-007**
-- **Done when:** new bench row; explain the wait strategy you chose and its CPU
+- **Build:** Disruptor as the inbound queue, journal and matching as parallel
+  consumers; engine thread owns all state, no locks; **ADR-007**
+- **Done when:** B4's and B5's crash and overload tests pass again on the
+  Disruptor; new bench row; explain the wait strategy you chose and its CPU
   cost.
 
-### B9 — Optimization 4: cache lines
+### B9 — Optimization 4: cache lines · DC-11
 
 - **Learn:** false sharing; JOL (Java Object Layout); `@Contended` needs
   `-XX:-RestrictContended`
 - **Build:** pad hot fields; verify layout with JOL; measure before/after
 - **Done when:** JOL output + bench row committed.
 
-### B10 — Profiling and GC
+### B10 — Profiling and GC · DC-11
 
 - **Learn:** async-profiler; G1 vs ZGC pause model
 - **Build:**
   - Flame graph → fix the top item → flame graph again
   - Same run under G1, ZGC, and Epsilon GC (Epsilon proves no allocation —
     with zero allocation it never runs out of heap)
-- **Done when:** before/after flame graphs + GC comparison table committed.
+- **Done when:** before/after flame graphs + GC comparison table (with pause
+  distributions) committed; p50 < 1 µs, p99 < 10 µs, p99.9 < 50 µs, > 1M orders/s.
 
-### B11 — Hardening → **v2.0 release**
+### B11 — Hardening → **v2.0 release** · DC-11
 
 - **Build:** README for the full project (both halves, the seam, all tables),
   architecture diagram, all 10 ADRs, fresh-machine `docker-compose up` test
@@ -378,23 +429,30 @@ and interviewers grade the backend.
 
 ## Learning map — what to learn, and when
 
+What to understand about each topic, and how to prove it:
+[[matching-engine-ledger-learning]].
+
 | Concept | Needed at | Source | Note |
 | --- | --- | --- | --- |
-| Hexagonal, Maven modules, ArchUnit | S0.1 | ArchUnit docs | |
+| Hexagonal, Maven modules, ArchUnit | S0.1 | ArchUnit docs | [[hexagon]] |
 | `BigDecimal`, double-entry | A1 | — | |
 | `@Transactional` proxy | A3 | Spring docs, "Transaction Management" | [[spring]] |
 | MVCC, row locks | A5 | Rogov Ch. 1–2 | [[mvcc]] |
+| Idempotency keys | A4 | — | [[idempotency]] |
 | `@Version`, retries | A6 | Hibernate docs | |
 | Isolation, write skew | A8 | Berenson 1995; DDIA Ch. 7 | [[isolation-levels]] |
 | WAL, crash recovery | A9 | Rogov Ch. 9 | [[wal-and-recovery]] |
 | EXPLAIN | A10 | — | [[indexes-and-explain]] |
 | Kafka producer/consumer | A11–A12 | Kafka docs | [[kafka]] |
-| Saga, outbox | A11, A13 | microservices.io | |
+| Saga, outbox | A11, A13 | microservices.io | [[outbox]], [[saga]] |
 | Partitioning, pg_stat_statements | A14 | PostgreSQL docs | [[partitioning]] |
 | Order books | B1 | Selph blog post | |
 | JMH, coordinated omission | B3 | JMH samples; Gil Tene talk | |
-| LMAX architecture, Disruptor | B5, B8 | Martin Fowler; Disruptor docs | |
-| JFR, allocation | B6 | — | |
+| fsync, page cache, journal recovery | B4 | — | [[wal-and-recovery]] |
+| Java Memory Model (sharing `durableSequence`) | B4 | — | [[java-memory-model]] |
+| JDBC batching, group commit | B5 | PostgreSQL docs | |
+| LMAX architecture, Disruptor | B4, B8 | Martin Fowler; Disruptor docs | |
+| JFR, allocation | B6 | — | [[jvm-internals]] |
 | False sharing, JOL | B9 | Drepper (selected) | |
 | async-profiler, G1/ZGC | B10 | JVM Anatomy Quarks | |
 
@@ -403,15 +461,101 @@ the Disruptor in month 3 is forgotten by month 13.
 
 ---
 
-## Progress tracker
+## Process checklist
 
-| Sprint | Status | Key number / artifact |
+### Before the first line of code
+
+- [x] Architecture document reviewed (`ready`)
+- [ ] Architecture document approved (`Status: approved`, set by me)
+- [ ] Architecture branch pushed, PR merged into `main`
+- [ ] Podman socket running, Compose tool installed
+
+### Repeat for every DC
+
+Copy this block into the session note when a plan starts.
+
+- [ ] Every DC it depends on is merged
+- [ ] Plan written: `/dev:design-feature`
+- [ ] Plan reviewed: `/dev:review-feature`, then approved by me
+- [ ] Built, failing test first: `/dev:execute-feature`
+- [ ] Code reviewed: `/dev:review-code`
+- [ ] Numbers committed in `docs/bench/`, ADR written, if the sprint has any
+- [ ] PR opened: `/dev:create-pr`, CI green
+- [ ] I can explain the change and its failure cases without notes, and its topics
+      are ticked in [[matching-engine-ledger-learning]]
+- [ ] PR merged, DC ticked below
+
+### Stage 0 + A — Ledger
+
+- [ ] **DC-1** Skeleton, Flyway, Testcontainers, ArchUnit, CI · S0.1–S0.3
+  - [ ] A forbidden import breaks the build
+  - [ ] CI badge in the README
+- [ ] **DC-2** Ledger core and transfer API · A1–A3 · *needs DC-1*
+  - [ ] Zero-sum per currency check returns no rows
+  - [ ] Restarting the seeder doesn't fund twice
+  - [ ] ADR-001
+- [ ] **DC-3** Idempotency, locking, isolation, crash tests · A4–A9 · *needs DC-2*
+  - [ ] 50-thread overdraft test green 100 times in a row, both strategies
+  - [ ] Retry works after the account was emptied
+  - [ ] Write skew shown, then prevented
+  - [ ] 100k transfers and DB crash keep zero-sum
+  - [ ] `locking.csv` with the crossover · ADR-003 · ADR-004
+- [ ] **DC-4** Balance snapshots · A10 · *needs DC-3*
+  - [ ] Measured *before* building
+  - [ ] Matches the full `SUM` under load; p99 ≤ 2×
+  - [ ] ADR-002
+- [ ] **DC-5** Outbox, Kafka, consumer, metrics · A11–A12 · *needs DC-3*
+  - [ ] Crash between publish and mark → applied once
+  - [ ] Rolled-back transfer never published
+  - [ ] One correlation ID followed from HTTP to consumer
+  - [ ] ADR-005
+- [ ] **DC-6** Booking saga · A13 · *needs DC-5*
+  - [ ] 10k failure-injected operations, zero leaked holds
+  - [ ] Ledger README; quick start under 5 minutes
+- [ ] **DC-7** Partitioning and query tuning · A14 · *needs DC-4*
+  - [ ] Reconciliation shows no mismatch; pruning confirmed
+  - [ ] Top-5 slow queries, before and after
+- [ ] **Release `v1.0-ledger`** (DC-1 to DC-7 merged)
+
+### Stage B — Matching engine
+
+- [ ] **DC-8** Naive book and benchmark harness · B1–B3 · *needs DC-1*
+  - [ ] 1M random orders replay correctly
+  - [ ] `engine.csv` baseline row, no journal
+  - [ ] ADR-010
+- [ ] **DC-9** Order entry and input journal · B4 · *needs DC-2, DC-8*
+  - [ ] Nothing released before its `fsync`
+  - [ ] Recovers from a cut tail and from a tail with a hole
+  - [ ] Full queue rejects, then pauses, never drops
+  - [ ] ADR-008 · ADR-009
+- [ ] **DC-10** Trade settlement · B5 · *needs DC-4, DC-5, DC-9*
+  - [ ] Kill mid-batch: no double-settled, no lost trades
+  - [ ] Cash and asset totals conserved
+  - [ ] `settlement.csv`: single, then batched ≥ 5×
+- [ ] **DC-11** Low-latency engine · B6–B11 · *needs DC-10*
+  - [ ] Bench row: naive book with journal
+  - [ ] Bench row: zero allocation
+  - [ ] Bench row: tick array + Agrona map · ADR-006
+  - [ ] Bench row: Disruptor · ADR-007
+  - [ ] Bench row: cache-line padding
+  - [ ] Bench row: profiling fix; GC comparison
+  - [ ] Same trades and final book as the naive book, 1M orders
+  - [ ] DC-9 and DC-10 crash tests pass on the Disruptor
+  - [ ] p50 < 1 µs · p99 < 10 µs · p99.9 < 50 µs · > 1M orders/s
+  - [ ] Full README; quick start under 5 minutes
+- [ ] **Release `v2.0-exchange`**
+- [ ] **B12** Every ADR explained out loud and cross-examined
+
+### Numbers I must be able to quote
+
+Fill in from the committed CSVs, never from memory.
+
+| Number | Target | Mine |
 | --- | --- | --- |
-| S0.1–S0.3 | ☐ | CI badge |
-| A1–A4 | ☐ | idempotency test |
-| A5–A8 | ☐ | `locking.csv`, crossover point |
-| A9–A12 | ☐ | failure matrix green, outbox lag metric |
-| A13–A14 | ☐ | **v1.0-ledger** |
-| B1–B5 | ☐ | baseline p99, seam kill test |
-| B6–B10 | ☐ | `engine.csv` with 5+ rows |
-| B11–B12 | ☐ | **v2.0-exchange** |
+| Optimistic vs pessimistic crossover | — | |
+| Balance p99, 1M vs 1,000 entries | ≤ 2× * | |
+| Settlement, batched vs single commit | ≥ 5× * | |
+| Engine p50 / p99 / p99.9 | < 1 / 10 / 50 µs | |
+| Engine throughput | > 1M orders/s | |
+
+\* The 2× and 5× targets are estimates. Revisit them after the first measurement.
